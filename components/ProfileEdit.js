@@ -10,10 +10,13 @@ import { upload, uploadAvatar } from '../lib/upload'
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/gif']
 const MAX_GIF = 5 * 1024 * 1024
 const BANNER_TYPES = ['image/png', 'image/jpeg', 'image/gif']
+// profile color swatches, shown behind the avatar whenever there is no banner image
+const ACCENT_COLORS = ['#5865f2', '#eb459e', '#ed4245', '#fee75c', '#57f287', '#1abc9c', '#3498db', '#9b59b6']
 
 export default function ProfileEdit({ me, onClose }) {
   const [name, setName] = useState(me.display_name)
   const [bio, setBio] = useState(me.bio || '')
+  const [accent, setAccent] = useState(me.accent_color || '')
   const [avatar, setAvatar] = useState(null)
   const [banner, setBanner] = useState(null)
   const [crop, setCrop] = useState(null)
@@ -52,7 +55,7 @@ export default function ProfileEdit({ me, onClose }) {
       setBusy(false)
       return setErr('Image upload failed')
     }
-    const patch = { display_name: name.trim() || me.display_name, bio: bio.trim() || null }
+    const patch = { display_name: name.trim() || me.display_name, bio: bio.trim() || null, accent_color: accent || null }
     if (a) patch.avatar_url = a
     if (b) patch.banner_url = b
     const { error } = await supabase.from('profiles').update(patch).eq('id', me.id)
@@ -67,7 +70,7 @@ export default function ProfileEdit({ me, onClose }) {
       {close => (
         <>
           <label className="banner editable">
-            {bannerSrc ? <img src={bannerSrc} alt="" /> : <div className="banner-fallback" />}
+            {bannerSrc ? <img src={bannerSrc} alt="" /> : <div className="banner-fallback" style={accent ? { background: accent } : undefined} />}
             <span className="overlay">Change banner (PNG, JPEG or GIF)</span>
             <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pick(BANNER_TYPES, setBanner)} />
           </label>
@@ -85,6 +88,24 @@ export default function ProfileEdit({ me, onClose }) {
               Bio
               <textarea rows={3} maxLength={190} value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell something about yourself" />
               <small>{bio.length}/190</small>
+            </label>
+            <label className="field">
+              Profile color
+              <small>Shown behind your avatar when you have no banner image.</small>
+              <div className="accent-swatches">
+                {ACCENT_COLORS.map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`swatch ${accent === c ? 'on' : ''}`}
+                    style={{ background: c }}
+                    aria-label={c}
+                    onClick={() => setAccent(c)}
+                  />
+                ))}
+                <input type="color" value={accent || '#5865f2'} onChange={e => setAccent(e.target.value)} title="Custom color" />
+                {accent && <button type="button" className="ghost" onClick={() => setAccent('')}>Reset</button>}
+              </div>
             </label>
             <div className="idchip static"># {me.public_id}</div>
             {err && <small className="err">{err}</small>}

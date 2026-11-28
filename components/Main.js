@@ -84,8 +84,14 @@ export default function Main({ session }) {
   const callChat = call ? chats.find(c => c.id === call) || null : null
 
   const loadMe = useCallback(async () => {
-    const { data } = await supabase.from('profiles').select('*').eq('id', uid).single()
-    setMe(data)
+    const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).single()
+    if (data) return setMe(data)
+    // no row yet for this user (trigger on_auth_user_created never fired, or ran before the profiles
+    // table existed) - self-heal by creating it instead of leaving "me" stuck at null forever.
+    if (error) console.warn('loadMe: profiles select failed, creating a row instead', error)
+    const { data: created, error: insErr } = await supabase.from('profiles').insert({ id: uid }).select('*').single()
+    if (insErr) return console.error('loadMe: could not create a profile row', insErr)
+    setMe(created)
   }, [uid])
 
   const loadChats = useCallback(async () => {

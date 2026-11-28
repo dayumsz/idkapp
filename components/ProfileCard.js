@@ -20,7 +20,9 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
       {close => (
         <>
           <div className="banner">
-            {profile.banner_url ? <img src={profile.banner_url} alt="" /> : <div className="banner-fallback" />}
+            {profile.banner_url
+              ? <img src={profile.banner_url} alt="" />
+              : <div className="banner-fallback" style={profile.accent_color ? { background: profile.accent_color } : undefined} />}
             <button className="x" onClick={close}>Close</button>
           </div>
           <div className="pavatar">
