@@ -11,7 +11,7 @@ export default function ChannelModal({ channel, categories, defaultCategoryId, o
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
-  async function submit() {
+  async function submit(close) {
     setBusy(true)
     setErr('')
     let e = null
@@ -23,6 +23,7 @@ export default function ChannelModal({ channel, categories, defaultCategoryId, o
     }
     setBusy(false)
     if (e) setErr(e)
+    else close()
   }
 
   return (
@@ -58,7 +59,7 @@ export default function ChannelModal({ channel, categories, defaultCategoryId, o
             </label>
           )}
           {err && <small className="err">{err}</small>}
-          <button disabled={busy || !name.trim()} onClick={submit}>{busy ? 'Please wait...' : editing ? 'Save' : 'Create channel'}</button>
+          <button disabled={busy || !name.trim()} onClick={() => submit(close)}>{busy ? 'Please wait...' : editing ? 'Save' : 'Create channel'}</button>
           <button className="ghost" disabled={busy} onClick={close}>Cancel</button>
         </>
       )}

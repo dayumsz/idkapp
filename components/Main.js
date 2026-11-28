@@ -18,6 +18,7 @@ import InviteModal from './InviteModal'
 import ServerSettings from './ServerSettings'
 import ProfileCard from './ProfileCard'
 import ProfileEdit from './ProfileEdit'
+import ConfirmModal from './ConfirmModal'
 import ThemePicker from './ThemePicker'
 import AlertsPicker from './AlertsPicker'
 import { uploadAvatar } from '../lib/upload'
@@ -56,6 +57,7 @@ export default function Main({ session }) {
   const [viewing, setViewing] = useState(null)
   const [viewingRoles, setViewingRoles] = useState(null)
   const [serverMenu, setServerMenu] = useState(false)
+  const [confirming, setConfirming] = useState(null) // { title, message, confirmLabel, onConfirm }
   const [onlineIds, setOnlineIds] = useState(() => new Set())
   // the call lives here (not inside Chat) so it keeps running while you browse other chats
   const [call, setCall] = useState(() => readStore(`chat-call:${session.user.id}`)?.cid || null) // conversation id of the call you are in
@@ -549,23 +551,25 @@ export default function Main({ session }) {
       <aside>
         {activeServer ? (
           <>
-            <div className="server-head" onClick={() => setServerMenu(v => !v)}>
-              <b>{activeServer.name}</b>
-              <Icon n="chevronDown" size={16} />
+            <div className="server-head-wrap" style={{ position: 'relative' }}>
+              <div className="server-head" onClick={() => setServerMenu(v => !v)}>
+                <b>{activeServer.name}</b>
+                <Icon n="chevronDown" size={16} />
+              </div>
+              {serverMenu && (
+                <>
+                  <div className="top-dismiss" onClick={() => setServerMenu(false)} />
+                  <div className="top-menu left" style={{ width: '100%' }}>
+                    <button onClick={() => { setServerMenu(false); setPanel('invite') }}>Invite People</button>
+                    {hasAnySettingsTab && <button onClick={() => { setServerMenu(false); setPanel('serverSettings') }}>Server Settings</button>}
+                    <hr />
+                    {isOwner
+                      ? <button className="danger" onClick={() => { setServerMenu(false); if (confirm(`Delete "${activeServer.name}" forever?`)) actions.deleteServer(activeServer.id) }}>Delete Server</button>
+                      : <button className="danger" onClick={() => { setServerMenu(false); if (confirm('Leave this server?')) actions.leaveServer(activeServer.id) }}>Leave Server</button>}
+                  </div>
+                </>
+              )}
             </div>
-            {serverMenu && (
-              <>
-                <div className="top-dismiss" onClick={() => setServerMenu(false)} />
-                <div className="top-menu left" style={{ width: '100%' }}>
-                  <button onClick={() => { setServerMenu(false); setPanel('invite') }}>Invite People</button>
-                  {hasAnySettingsTab && <button onClick={() => { setServerMenu(false); setPanel('serverSettings') }}>Server Settings</button>}
-                  <hr />
-                  {isOwner
-                    ? <button className="danger" onClick={() => { setServerMenu(false); if (confirm(`Delete "${activeServer.name}" forever?`)) actions.deleteServer(activeServer.id) }}>Delete Server</button>
-                    : <button className="danger" onClick={() => { setServerMenu(false); if (confirm('Leave this server?')) actions.leaveServer(activeServer.id) }}>Leave Server</button>}
-                </div>
-              </>
-            )}
             <div className="sidebar-scroll">
               <ChannelSidebar
                 server={activeServer}
@@ -579,10 +583,19 @@ export default function Main({ session }) {
                 onJoinVoice={joinCall}
                 onCreateChannel={categoryId => { setPanelData({ categoryId }); setPanel('channel') }}
                 onRenameChannel={channel => { setPanelData({ channel }); setPanel('channel') }}
-                onDeleteChannel={async channel => { if (confirm(`Delete #${channel.name}?`)) { const e = await actions.deleteChannel(channel.id); if (e) alert(e) } }}
+                onDeleteChannel={channel => setConfirming({
+                  title: `Delete #${channel.name}?`,
+                  confirmLabel: 'Delete',
+                  onConfirm: async () => { const e = await actions.deleteChannel(channel.id); if (e) alert(e) }
+                })}
                 onCreateCategory={() => { setPanelData(null); setPanel('category') }}
                 onRenameCategory={category => { setPanelData({ category }); setPanel('category') }}
-                onDeleteCategory={async category => { if (confirm(`Delete category "${category.name}"? Its channels move to "No category".`)) { const e = await actions.deleteCategory(category.id); if (e) alert(e) } }}
+                onDeleteCategory={category => setConfirming({
+                  title: `Delete category "${category.name}"?`,
+                  message: 'Its channels move to "No category".',
+                  confirmLabel: 'Delete',
+                  onConfirm: async () => { const e = await actions.deleteCategory(category.id); if (e) alert(e) }
+                })}
               />
             </div>
           </>
@@ -742,6 +755,15 @@ export default function Main({ session }) {
         </button>
       )}
       {notice && <div className="toast">{notice}</div>}
+      {confirming && (
+        <ConfirmModal
+          title={confirming.title}
+          message={confirming.message}
+          confirmLabel={confirming.confirmLabel}
+          onConfirm={confirming.onConfirm}
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </div>
   )
 }
