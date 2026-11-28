@@ -343,10 +343,13 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 @keyframes banner-stripes{from{background-position:0 0}to{background-position:400px 0}}
 .banner .x{position:absolute;top:10px;right:10px;padding:4px 10px;font-size:11px;border-radius:999px}
 .accent-swatches{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
-.accent-swatches .swatch{width:24px;height:24px;padding:0;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.accent-swatches .swatch{width:24px;height:24px;padding:0;border-radius:8px;border:2px solid transparent;cursor:pointer}
 .accent-swatches .swatch.on{border-color:var(--text)}
-.accent-swatches input[type=color]{width:24px;height:24px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
-.accent-swatches .reset{padding:0;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1}
+.accent-swatches input[type=color]{width:24px;height:24px;padding:0;border:none;border-radius:8px;background:none;cursor:pointer;overflow:hidden}
+.accent-swatches input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.accent-swatches input[type=color]::-webkit-color-swatch{border:none;border-radius:8px}
+.accent-swatches input[type=color]::-moz-color-swatch{border:none;border-radius:8px}
+.accent-swatches .reset{padding:0;width:22px;height:22px;border-radius:8px;font-size:14px;line-height:1}
 
 /* profile edit: color pickers live in a side panel, the colored preview card is separate (like Discord) */
 .card.profile-edit{width:min(760px,92vw);height:min(600px,88dvh);padding:0;gap:0;flex-direction:row;overflow:hidden}
@@ -357,7 +360,8 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .pe-row-pickers{display:flex;gap:10px}
 .pe-row-pickers>.accent-swatches{flex:1;min-width:0}
 .pe-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
-.pe-preview{flex:1;overflow-y:auto;display:flex;flex-direction:column;position:relative}
+.pe-preview{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;position:relative;border-radius:0 12px 12px 0}
+.pe-preview .banner{border-radius:0 12px 0 0}
 /* the name/bio fields sit inside the colored preview card, so they stay almost invisible: just a faint outline */
 .pe-preview .field input,.pe-preview .field textarea{background:transparent;border:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
 .pe-preview .field input:focus,.pe-preview .field textarea:focus{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
@@ -365,6 +369,8 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
   .card.profile-edit{flex-direction:column;height:min(640px,90dvh)}
   .pe-side{width:auto;border-right:0;border-bottom:1px solid var(--divider);flex-direction:row;flex-wrap:wrap}
   .pe-side-foot{margin-top:0;width:100%}
+  .pe-preview{border-radius:0 0 12px 12px}
+  .pe-preview .banner{border-radius:0}
 }
 .pavatar{display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;position:relative;width:92px;height:92px;margin:-46px 0 0 18px;border:6px solid var(--panel2);border-radius:50%;background:var(--panel2);animation:drop .3s both}
 .pavatar .av{border:0;width:100%!important;height:100%!important}
@@ -376,6 +382,10 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .section{background:var(--panel);border:1px solid var(--divider);border-radius:10px;padding:12px 14px}
 .section h4{margin:0 0 6px;font-size:11px;letter-spacing:.03em;color:var(--muted);font-weight:700;text-transform:uppercase}
 .section p{margin:0;white-space:pre-wrap;word-break:break-word}
+/* same info, but no box at all: just a label and plain text, for the read-only profile card */
+.pinfo{display:flex;flex-direction:column;gap:4px}
+.pinfo h4{margin:0;font-size:11px;letter-spacing:.03em;color:var(--muted);font-weight:700;text-transform:uppercase}
+.pinfo p{margin:0;white-space:pre-wrap;word-break:break-word}
 .editable{cursor:pointer}
 .editable .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000b;color:#fff;font-size:12px;opacity:0;transition:opacity .2s}
 .editable:hover .overlay{opacity:1}

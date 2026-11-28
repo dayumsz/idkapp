@@ -38,7 +38,7 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
               {copied ? 'Copied' : `# ${profile.public_id}`}
             </button>
             {roles && roles.length > 0 && (
-              <div className="section">
+              <div className="pinfo">
                 <h4>ROLES</h4>
                 <div className="role-badges">
                   {roles.map(r => (
@@ -47,12 +47,12 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
                 </div>
               </div>
             )}
-            <div className="section">
+            <div className="pinfo">
               <h4>ABOUT ME</h4>
               <p>{profile.bio || 'No bio yet.'}</p>
             </div>
             {since && (
-              <div className="section">
+              <div className="pinfo">
                 <h4>MEMBER SINCE</h4>
                 <p>{since}</p>
               </div>
