@@ -338,7 +338,7 @@ export default function ServerSettings({ server, uid, isOwner, myPerms, roles, m
   ].filter(Boolean)
 
   return (
-    <div className="modal" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className="modal settings-overlay" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className="card settings-modal">
         <div className="settings-nav">
           <h4>{server.name}</h4>

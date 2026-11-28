@@ -31,7 +31,7 @@ function ChannelRow({ ch, active, connected, count, participants, canManage, onS
       {menu && (
         <>
           <div className="menu-dismiss" onClick={() => setMenu(false)} />
-          <div className="message-menu" style={{ position: 'static', margin: '2px 10px' }}>
+          <div className="message-menu" style={{ position: 'relative', zIndex: 1000, margin: '2px 10px' }}>
             <button onClick={() => { setMenu(false); onRename() }}>Rename channel</button>
             <button className="danger" onClick={() => { setMenu(false); onDelete() }}>Delete channel</button>
           </div>
@@ -60,7 +60,7 @@ function CategoryBlock({ cat, channels, collapsed, onToggle, canManage, activeId
       {menu && (
         <>
           <div className="menu-dismiss" onClick={() => setMenu(false)} />
-          <div className="message-menu" style={{ position: 'static', margin: '2px 10px' }}>
+          <div className="message-menu" style={{ position: 'relative', zIndex: 1000, margin: '2px 10px' }}>
             <button onClick={() => { setMenu(false); onRenameCategory() }}>Rename category</button>
             <button className="danger" onClick={() => { setMenu(false); onDeleteCategory() }}>Delete category</button>
           </div>
