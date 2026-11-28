@@ -579,10 +579,10 @@ export default function Main({ session }) {
                 onJoinVoice={joinCall}
                 onCreateChannel={categoryId => { setPanelData({ categoryId }); setPanel('channel') }}
                 onRenameChannel={channel => { setPanelData({ channel }); setPanel('channel') }}
-                onDeleteChannel={channel => { if (confirm(`Delete #${channel.name}?`)) actions.deleteChannel(channel.id) }}
+                onDeleteChannel={async channel => { if (confirm(`Delete #${channel.name}?`)) { const e = await actions.deleteChannel(channel.id); if (e) alert(e) } }}
                 onCreateCategory={() => { setPanelData(null); setPanel('category') }}
                 onRenameCategory={category => { setPanelData({ category }); setPanel('category') }}
-                onDeleteCategory={category => { if (confirm(`Delete category "${category.name}"? Its channels move to "No category".`)) actions.deleteCategory(category.id) }}
+                onDeleteCategory={async category => { if (confirm(`Delete category "${category.name}"? Its channels move to "No category".`)) { const e = await actions.deleteCategory(category.id); if (e) alert(e) } }}
               />
             </div>
           </>
