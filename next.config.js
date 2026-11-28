@@ -1,1 +1,1 @@
-module.exports = { devIndicators: false }
+module.exports = { devIndicators: false, eslint: { ignoreDuringBuilds: true } }

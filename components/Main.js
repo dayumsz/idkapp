@@ -2,11 +2,20 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { info, PROFILE_COLS } from '../lib/info'
+import { PERMS, can, memberBits } from '../lib/permissions'
 import Call from './Call'
 import Chat from './Chat'
 import Avatar from './Avatar'
+import { Icon } from '../lib/icons'
 import Friends from './Friends'
-import NewGroup from './NewGroup'
+import ServerRail from './ServerRail'
+import ChannelSidebar from './ChannelSidebar'
+import MemberList from './MemberList'
+import AddServerModal from './AddServerModal'
+import ChannelModal from './ChannelModal'
+import CategoryModal from './CategoryModal'
+import InviteModal from './InviteModal'
+import ServerSettings from './ServerSettings'
 import ProfileCard from './ProfileCard'
 import ProfileEdit from './ProfileEdit'
 import ThemePicker from './ThemePicker'
@@ -34,10 +43,20 @@ export default function Main({ session }) {
   const [me, setMe] = useState(null)
   const [chats, setChats] = useState([])
   const [rels, setRels] = useState([])
+  const [servers, setServers] = useState([])
+  const [categories, setCategories] = useState([])
+  const [roles, setRoles] = useState([])
+  const [memberRoles, setMemberRoles] = useState([])
+  const [serverMembers, setServerMembers] = useState([])
+  const [activeServerId, setActiveServerId] = useState(() => readStore(`server-active:${session.user.id}`))
   const [activeId, setActiveId] = useState(() => readStore(`chat-active:${session.user.id}`))
   const [tab, setTab] = useState('chats')
   const [panel, setPanel] = useState(null)
+  const [panelData, setPanelData] = useState(null)
   const [viewing, setViewing] = useState(null)
+  const [viewingRoles, setViewingRoles] = useState(null)
+  const [serverMenu, setServerMenu] = useState(false)
+  const [onlineIds, setOnlineIds] = useState(() => new Set())
   // the call lives here (not inside Chat) so it keeps running while you browse other chats
   const [call, setCall] = useState(() => readStore(`chat-call:${session.user.id}`)?.cid || null) // conversation id of the call you are in
   const [expanded, setExpanded] = useState(() => readStore(`chat-call:${session.user.id}`)?.expanded !== false)
@@ -45,17 +64,6 @@ export default function Main({ session }) {
   const [notice, setNotice] = useState('')
   const [pinned, setPinned] = useState([])
   const [favoriteChat, setFavoriteChat] = useState(null)
-  const [compact, setCompact] = useState(false)
-  const [wide, setWide] = useState(true)
-  useEffect(() => {
-    const m = window.matchMedia('(min-width: 701px)')
-    const on = () => setWide(m.matches)
-    on()
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  useEffect(() => { try { setCompact(localStorage.getItem('sidebar-compact') === '1') } catch {} }, [])
-  const toggleCompact = () => setCompact(v => { const n = !v; try { localStorage.setItem('sidebar-compact', n ? '1' : '0') } catch {} if (n) setTab('chats'); return n })
   const [favoriteMessages, setFavoriteMessages] = useState([])
   const roomsRef = useRef({})
   const [unread, setUnread] = useState({}) // conversation id -> messages you have not seen
@@ -83,7 +91,7 @@ export default function Main({ session }) {
   const loadChats = useCallback(async () => {
     const { data } = await supabase
       .from('members')
-      .select(`conversations(id,name,is_group,owner_id,icon_url,created_at,members(profiles(${PROFILE_COLS})))`)
+      .select(`conversations(id,name,is_group,owner_id,icon_url,server_id,channel_type,category_id,position,created_at,members(profiles(${PROFILE_COLS})))`)
       .eq('user_id', uid)
     const list = (data || []).map(r => r.conversations).filter(Boolean)
     chatsRef.current = list
@@ -98,18 +106,53 @@ export default function Main({ session }) {
     setRels(data || [])
   }, [])
 
+  const loadServers = useCallback(async () => {
+    const { data } = await supabase.from('server_members').select('joined_at,servers(id,name,icon_url,owner_id,invite_code,created_at)').eq('user_id', uid).order('joined_at')
+    setServers((data || []).map(r => r.servers).filter(Boolean))
+  }, [uid])
+
+  const loadCategories = useCallback(async () => {
+    const { data } = await supabase.from('categories').select('*').order('position')
+    setCategories(data || [])
+  }, [])
+
+  const loadRoles = useCallback(async () => {
+    const { data } = await supabase.from('roles').select('*').order('position', { ascending: false })
+    setRoles(data || [])
+  }, [])
+
+  const loadMemberRoles = useCallback(async () => {
+    const { data } = await supabase.from('member_roles').select('*')
+    setMemberRoles(data || [])
+  }, [])
+
+  const loadServerMembers = useCallback(async () => {
+    const { data } = await supabase.from('server_members').select(`server_id,user_id,joined_at,profiles(${PROFILE_COLS})`)
+    setServerMembers(data || [])
+  }, [])
+
   useEffect(() => {
     loadMe()
     loadChats()
     loadRels()
+    loadServers()
+    loadCategories()
+    loadRoles()
+    loadMemberRoles()
+    loadServerMembers()
     const ch = supabase
       .channel(`sync:${uid}:${rid()}`) // unique name: supabase hands back a channel that is still closing when the name repeats
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'members', filter: `user_id=eq.${uid}` }, loadChats)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, loadRels)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, loadChats)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'servers' }, loadServers)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'server_members' }, () => { loadServers(); loadServerMembers() })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, loadCategories)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'roles' }, loadRoles)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'member_roles' }, loadMemberRoles)
       .subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [uid, loadMe, loadChats, loadRels])
+  }, [uid, loadMe, loadChats, loadRels, loadServers, loadCategories, loadRoles, loadMemberRoles, loadServerMembers])
 
   // ---- messages: ONE realtime connection for the whole app ----
   // It feeds the open chat (through the bus), the unread badges and the notifications of every chat.
@@ -227,7 +270,7 @@ export default function Main({ session }) {
     setAlertMsg({ id: now, cid: chat.id, title, body })
     if (prefs.desktop && !tabOn && now - (g.per[chat.id] || 0) > 3000) {
       g.per[chat.id] = now
-      showDesktop({ title, body, tag: `chat:${chat.id}`, icon: i.avatar, onClick: () => { setActiveId(chat.id); setTab('chats') } })
+      showDesktop({ title, body, tag: `chat:${chat.id}`, icon: i.avatar, onClick: () => { openChat(chat) } })
     }
   }
 
@@ -253,14 +296,19 @@ export default function Main({ session }) {
   useEffect(() => { document.title = totalUnread > 0 ? `(${totalUnread}) Chat` : 'Chat' }, [totalUnread])
   useEffect(() => () => { document.title = 'Chat' }, [])
 
-  // remember the open chat and the call across page reloads
+  // remember the open chat, server and the call across page reloads
   useEffect(() => { writeStore(`chat-active:${uid}`, activeId) }, [activeId, uid])
+  useEffect(() => { writeStore(`server-active:${uid}`, activeServerId) }, [activeServerId, uid])
   useEffect(() => { writeStore(`chat-call:${uid}`, call ? { cid: call, expanded } : null) }, [call, expanded, uid])
 
   const setAlertPrefs = p => { setNprefs(p); writeNotifyPrefs(p) }
 
+  // which voice channels of the server you are currently looking at should show a live participant count
+  const voiceChannelIds = useMemo(() => chats.filter(c => c.server_id === activeServerId && c.channel_type === 'voice').map(c => c.id), [chats, activeServerId])
+
   // Realtime presence tells who is in each call, so a call really ends when the last person leaves.
-  // One presence channel per chat you opened, kept open until you leave the app.
+  // One presence channel per room that matters right now (the open chat, the call you are in, and every
+  // voice channel of the server you are viewing), closed again once it stops mattering.
   useEffect(() => {
     const open = e => {
       const cid = e.cid
@@ -282,11 +330,20 @@ export default function Main({ session }) {
         })
       })()
     }
+    const needed = new Set([activeId, call, ...voiceChannelIds].filter(Boolean))
     const rs = roomsRef.current
-    for (const cid of [activeId, call]) {
-      if (cid && !rs[cid]) { rs[cid] = { cid, ch: null, ready: false, tracked: false, dead: false }; open(rs[cid]) }
+    for (const cid of needed) {
+      if (!rs[cid]) { rs[cid] = { cid, ch: null, ready: false, tracked: false, dead: false }; open(rs[cid]) }
     }
-  }, [activeId, call, uid])
+    for (const cid of Object.keys(rs)) {
+      if (!needed.has(cid) && cid !== call) {
+        rs[cid].dead = true
+        if (rs[cid].ch) supabase.removeChannel(rs[cid].ch)
+        delete rs[cid]
+        setRooms(r => { const { [cid]: _, ...rest } = r; return rest })
+      }
+    }
+  }, [activeId, call, uid, voiceChannelIds.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const callRef = useRef(null)
   callRef.current = call
@@ -333,6 +390,48 @@ export default function Main({ session }) {
   const incoming = useMemo(() => rels.filter(r => r.status === 'pending' && r.addressee_id === uid).map(r => r.requester), [rels, uid])
   const outgoing = useMemo(() => rels.filter(r => r.status === 'pending' && r.requester_id === uid).map(r => r.addressee), [rels, uid])
 
+  // ---- servers / channels / roles derived state ----
+  const dmChats = useMemo(() => chats.filter(c => !c.server_id), [chats])
+  const activeServer = servers.find(s => s.id === activeServerId) || null
+  const serverChannels = useMemo(() => chats.filter(c => c.server_id === activeServerId), [chats, activeServerId])
+  const serverCategories = useMemo(() => categories.filter(c => c.server_id === activeServerId), [categories, activeServerId])
+  const serverRoles = useMemo(() => roles.filter(r => r.server_id === activeServerId), [roles, activeServerId])
+  const serverMembersForActive = useMemo(() => serverMembers.filter(m => m.server_id === activeServerId), [serverMembers, activeServerId])
+  const myRoleIdsForActive = useMemo(() => memberRoles.filter(mr => mr.server_id === activeServerId && mr.user_id === uid).map(mr => mr.role_id), [memberRoles, activeServerId, uid])
+  const isOwner = !!activeServer && activeServer.owner_id === uid
+  const myPerms = useMemo(() => memberBits({ isOwner, roles: serverRoles, roleIds: myRoleIdsForActive }), [isOwner, serverRoles, myRoleIdsForActive])
+  const canManageChannels = isOwner || can(myPerms, PERMS.MANAGE_CHANNELS)
+  const canManageRoles = isOwner || can(myPerms, PERMS.MANAGE_ROLES)
+  const canManageServer = isOwner || can(myPerms, PERMS.MANAGE_SERVER)
+  const canManageWebhooks = isOwner || can(myPerms, PERMS.MANAGE_WEBHOOKS)
+  const canKick = isOwner || can(myPerms, PERMS.KICK_MEMBERS)
+  const hasAnySettingsTab = canManageServer || canManageRoles || canManageWebhooks
+
+  // "online in this server" presence, separate from the per-call presence above
+  useEffect(() => {
+    if (!activeServerId) { setOnlineIds(new Set()); return }
+    let dead = false
+    const ch = supabase.channel(`srv-presence:${activeServerId}`, { config: { presence: { key: uid } } })
+    ch.on('presence', { event: 'sync' }, () => { if (!dead) setOnlineIds(new Set(Object.keys(ch.presenceState()))) })
+    ch.subscribe(st => { if (st === 'SUBSCRIBED' && !dead) ch.track({ at: Date.now() }) })
+    return () => { dead = true; supabase.removeChannel(ch) }
+  }, [activeServerId, uid])
+
+  function openChat(chat) {
+    if (chat.server_id) { setActiveServerId(chat.server_id); setActiveId(chat.id) }
+    else { setActiveServerId(null); setTab('chats'); setActiveId(chat.id) }
+  }
+
+  function selectServer(sid) {
+    setActiveServerId(sid)
+    setServerMenu(false)
+    if (sid === null) return
+    const textChannels = chats.filter(c => c.server_id === sid && c.channel_type !== 'voice').sort((a, b) => a.position - b.position)
+    setActiveId(cur => (cur && textChannels.some(c => c.id === cur) ? cur : (textChannels[0]?.id || null)))
+  }
+
+  const homeUnread = useMemo(() => dmChats.reduce((sum, c) => sum + (unread[c.id] || 0), 0), [dmChats, unread])
+
   const actions = {
     async request(publicId) {
       const r = await rpc('send_friend_request', { target_public_id: publicId })
@@ -351,83 +450,183 @@ export default function Main({ session }) {
       const r = await rpc('open_dm', { friend: id })
       if (r.error) return
       await loadChats()
+      setActiveServerId(null)
       setActiveId(r.data)
       setTab('chats')
     },
-    async createGroup(name, ids, icon) {
-      const r = await rpc('create_group', { group_name: name, member_ids: ids })
+    // ---- servers ----
+    async createServer(name, icon) {
+      const r = await rpc('create_server', { server_name: name, icon_url: null })
       if (r.error) return r.error
       if (icon) {
-        const e = await actions.setGroupIcon(r.data, icon)
-        if (e) setNotice('Group created, but the icon could not be saved')
+        const url = await uploadAvatar(uid, icon, 'server_')
+        if (url) await rpc('set_server_icon', { sid: r.data, url })
       }
-      await loadChats()
-      setActiveId(r.data)
+      await Promise.all([loadServers(), loadChats(), loadCategories(), loadRoles(), loadMemberRoles(), loadServerMembers()])
+      selectServer(r.data)
       setPanel(null)
       return null
     },
-    // icon = the three cropped sizes from the Cropper, or null to remove the icon
-    async setGroupIcon(cid, icon) {
-      let url = null
-      if (icon) {
-        url = await uploadAvatar(uid, icon, 'group_')
-        if (!url) return 'Icon upload failed'
-      }
-      const r = await rpc('set_group_icon', { cid, url })
+    async joinServer(code) {
+      const r = await rpc('join_server', { invite: code })
       if (r.error) return r.error
-      await loadChats()
+      await Promise.all([loadServers(), loadChats(), loadCategories(), loadRoles(), loadMemberRoles(), loadServerMembers()])
+      selectServer(r.data)
+      setPanel(null)
       return null
     },
-    async addMember(cid, id) {
-      const r = await rpc('add_group_member', { cid, new_member: id })
-      await loadChats()
+    async leaveServer(sid) {
+      await rpc('leave_server', { sid })
+      if (activeServerId === sid) { setActiveServerId(null); setActiveId(null) }
+      await Promise.all([loadServers(), loadChats(), loadServerMembers()])
+    },
+    async deleteServer(sid) {
+      const r = await rpc('delete_server', { sid })
+      if (r.error) return r.error
+      if (activeServerId === sid) { setActiveServerId(null); setActiveId(null) }
+      await Promise.all([loadServers(), loadChats()])
+      return null
+    },
+    async renameServer(sid, name) { const r = await rpc('rename_server', { sid, new_name: name }); if (!r.error) await loadServers(); return r.error },
+    async setServerIcon(sid, icon) {
+      let url = null
+      if (icon) { url = await uploadAvatar(uid, icon, 'server_'); if (!url) return 'Icon upload failed' }
+      const r = await rpc('set_server_icon', { sid, url })
+      if (!r.error) await loadServers()
       return r.error
     },
-    async leave(cid) {
-      await rpc('leave_group', { cid })
-      setActiveId(null)
+    async regenerateInvite(sid) { const r = await rpc('regenerate_invite', { sid }); if (!r.error) await loadServers(); return r.error },
+    // ---- channels / categories ----
+    async createChannel(sid, name, ctype, categoryId) {
+      const r = await rpc('create_channel', { sid, channel_name: name, ctype, cat_id: categoryId })
+      if (r.error) return r.error
       await loadChats()
-    }
+      if (ctype === 'text') setActiveId(r.data)
+      setPanel(null)
+      setPanelData(null)
+      return null
+    },
+    async renameChannel(cid, name) { const r = await rpc('rename_channel', { cid, new_name: name }); if (!r.error) await loadChats(); return r.error },
+    async deleteChannel(cid) {
+      const r = await rpc('delete_channel', { cid })
+      if (!r.error) { if (activeId === cid) setActiveId(null); await loadChats() }
+      return r.error
+    },
+    async setChannelCategory(cid, catId) { const r = await rpc('set_channel_category', { cid, cat_id: catId }); if (!r.error) await loadChats(); return r.error },
+    async createCategory(sid, name) {
+      const r = await rpc('create_category', { sid, cat_name: name })
+      if (!r.error) { await loadCategories(); setPanel(null); setPanelData(null) }
+      return r.error
+    },
+    async renameCategory(catId, name) { const r = await rpc('rename_category', { cat_id: catId, new_name: name }); if (!r.error) { await loadCategories(); setPanel(null); setPanelData(null) } return r.error },
+    async deleteCategory(catId) { const r = await rpc('delete_category', { cat_id: catId }); if (!r.error) await Promise.all([loadCategories(), loadChats()]); return r.error },
+    // ---- roles / members ----
+    async kickMember(sid, userId) { const r = await rpc('kick_member', { sid, target_user: userId }); if (!r.error) await loadServerMembers(); return r.error },
+    async createRole(sid, name) { const r = await rpc('create_role', { sid, role_name: name }); if (!r.error) await loadRoles(); return r },
+    async updateRole(rid2, name, color, perms) { const r = await rpc('update_role', { rid: rid2, new_name: name, new_color: color, new_permissions: perms }); if (!r.error) await loadRoles(); return r.error },
+    async deleteRole(rid2) { const r = await rpc('delete_role', { rid: rid2 }); if (!r.error) await Promise.all([loadRoles(), loadMemberRoles()]); return r.error },
+    async reorderRole(rid2, pos) { const r = await rpc('reorder_role', { rid: rid2, new_position: pos }); if (!r.error) await loadRoles(); return r.error },
+    async assignRole(sid, userId, rid2) { const r = await rpc('assign_role', { sid, target_user: userId, rid: rid2 }); if (!r.error) await loadMemberRoles(); return r.error },
+    async unassignRole(sid, userId, rid2) { const r = await rpc('unassign_role', { sid, target_user: userId, rid: rid2 }); if (!r.error) await loadMemberRoles(); return r.error }
   }
 
+  function openProfile(p, rolesForProfile) { setViewing(p); setViewingRoles(rolesForProfile || null) }
+  function closeProfile() { setViewing(null); setViewingRoles(null) }
+
+  const callInfo = callChat ? info(callChat, uid) : null
+  const callServer = callChat?.server_id ? servers.find(s => s.id === callChat.server_id) : null
+  const callTitle = callServer ? `${callServer.name} — ${callChat.channel_type === 'voice' ? '🔊' : '#'} ${callInfo.name}` : callInfo?.name
+
   return (
-    <div className={`app ${active ? 'open' : ''} ${call && !expanded ? 'incall' : ''} ${compact ? 'compact' : ''}`}>
+    <div className={`app ${active ? 'open' : ''} ${call && !expanded ? 'incall' : ''}`}>
+      <ServerRail servers={servers} activeServerId={activeServerId} homeUnread={homeUnread} onSelect={selectServer} onAddServer={() => setPanel('addServer')} />
       <aside>
-        <header>
-          <Avatar url={me?.avatar_url} name={me?.display_name} onClick={() => me && setViewing(me)} />
-          <b>{me?.display_name}</b>
-          <button className="ghost themebtn" onClick={() => setPanel('alerts')} title="Notification settings">{nprefs.sound || nprefs.desktop ? 'Alerts' : 'Alerts off'}</button>
-          <button className="ghost themebtn" onClick={() => setPanel('theme')}>Theme</button>
-          <button className="ghost compact-btn" onClick={toggleCompact} title={compact ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>{compact ? '›' : '‹'}</button>
-        </header>
-        <nav className="tabs" data-tab={tab}>
-          <button className={tab === 'chats' ? 'on' : ''} onClick={() => setTab('chats')}>Chats</button>
-          <button className={tab === 'friends' ? 'on' : ''} onClick={() => setTab('friends')}>
-            Friends{incoming.length > 0 && <i className="badge">{incoming.length}</i>}
-          </button>
-          <span className="ink" />
-        </nav>
-        {tab === 'chats' ? (
-          <div className="list pane" key="chats">
-            <button className="ghost wide" title="New group" onClick={() => setPanel('group')}><span className="lbl-full">New group</span><span className="lbl-short">+</span></button>
-            {chats.length === 0 && <p className="note">No chats yet. Add a friend, then message them.</p>}
-            {[...chats].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id))).map((c, n) => {
-              const i = info(c, uid)
-              return (
-                <div key={c.id} title={i.name} className={`row ${activeId === c.id ? 'sel' : ''} ${call === c.id ? 'row-incall' : ''}`} style={{ '--i': n }} onClick={() => setActiveId(c.id)}>
-                  <Avatar url={i.avatar} name={i.name} />
-                  <span>{i.name}</span>
-                  {pinned.includes(c.id) && <small className="pin-mark" title="Pinned">◆</small>}
-                  {c.is_group && <small className="tag">group</small>}
-                  {call === c.id && <small className="tag inlive">in call</small>}
-                  {unread[c.id] > 0 && <i className="unread">{unread[c.id] > 99 ? '99+' : unread[c.id]}</i>}
+        {activeServer ? (
+          <>
+            <div className="server-head" onClick={() => setServerMenu(v => !v)}>
+              <b>{activeServer.name}</b>
+              <Icon n="chevronDown" size={16} />
+            </div>
+            {serverMenu && (
+              <>
+                <div className="top-dismiss" onClick={() => setServerMenu(false)} />
+                <div className="top-menu left" style={{ width: '100%' }}>
+                  <button onClick={() => { setServerMenu(false); setPanel('invite') }}>Invite People</button>
+                  {hasAnySettingsTab && <button onClick={() => { setServerMenu(false); setPanel('serverSettings') }}>Server Settings</button>}
+                  <hr />
+                  {isOwner
+                    ? <button className="danger" onClick={() => { setServerMenu(false); if (confirm(`Delete "${activeServer.name}" forever?`)) actions.deleteServer(activeServer.id) }}>Delete Server</button>
+                    : <button className="danger" onClick={() => { setServerMenu(false); if (confirm('Leave this server?')) actions.leaveServer(activeServer.id) }}>Leave Server</button>}
                 </div>
-              )
-            })}
-          </div>
+              </>
+            )}
+            <div className="sidebar-scroll">
+              <ChannelSidebar
+                server={activeServer}
+                channels={serverChannels}
+                categories={serverCategories}
+                activeId={activeId}
+                call={call}
+                rooms={rooms}
+                canManageChannels={canManageChannels}
+                onSelectChannel={id => setActiveId(id)}
+                onJoinVoice={joinCall}
+                onCreateChannel={categoryId => { setPanelData({ categoryId }); setPanel('channel') }}
+                onRenameChannel={channel => { setPanelData({ channel }); setPanel('channel') }}
+                onDeleteChannel={channel => { if (confirm(`Delete #${channel.name}?`)) actions.deleteChannel(channel.id) }}
+                onCreateCategory={() => { setPanelData(null); setPanel('category') }}
+                onRenameCategory={category => { setPanelData({ category }); setPanel('category') }}
+                onDeleteCategory={category => { if (confirm(`Delete category "${category.name}"? Its channels move to "No category".`)) actions.deleteCategory(category.id) }}
+              />
+            </div>
+          </>
         ) : (
-          <Friends key="friends" friends={friends} incoming={incoming} outgoing={outgoing} actions={actions} onProfile={setViewing} />
+          <>
+            <nav className="tabs" data-tab={tab}>
+              <button className={tab === 'chats' ? 'on' : ''} onClick={() => setTab('chats')}>Direct Messages</button>
+              <button className={tab === 'friends' ? 'on' : ''} onClick={() => setTab('friends')}>
+                Friends{incoming.length > 0 && <i className="badge">{incoming.length}</i>}
+              </button>
+            </nav>
+            {tab === 'chats' ? (
+              <div className="list pane sidebar-scroll" key="chats">
+                {dmChats.length === 0 && <p className="note">No direct messages yet. Add a friend, then message them.</p>}
+                {[...dmChats].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id))).map(c => {
+                  const i = info(c, uid)
+                  return (
+                    <div key={c.id} title={i.name} className={`row ${activeId === c.id ? 'sel' : ''}`} onClick={() => setActiveId(c.id)}>
+                      <Avatar url={i.avatar} name={i.name} />
+                      <span>{i.name}</span>
+                      {pinned.includes(c.id) && <small className="pin-mark" title="Pinned">◆</small>}
+                      {c.is_group && <small className="tag">group</small>}
+                      {call === c.id && <small className="tag inlive">in call</small>}
+                      {unread[c.id] > 0 && <i className="unread">{unread[c.id] > 99 ? '99+' : unread[c.id]}</i>}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="sidebar-scroll">
+                <Friends key="friends" friends={friends} incoming={incoming} outgoing={outgoing} actions={actions} onProfile={p => openProfile(p)} />
+              </div>
+            )}
+          </>
         )}
+        <div className="sidebar-foot">
+          <Avatar url={me?.avatar_url} name={me?.display_name} onClick={() => me && openProfile(me)} />
+          <div className="who" onClick={() => me && openProfile(me)}>
+            <b>{me?.display_name}</b>
+            <small># {me?.public_id}</small>
+          </div>
+          <div className="acts">
+            <button className="iconbtn" onClick={() => setPanel('alerts')} title="Notification settings" aria-label="Notification settings">
+              <Icon n="bell" size={18} />
+            </button>
+            <button className="iconbtn" onClick={() => setPanel('theme')} title="Theme" aria-label="Theme">
+              <Icon n="gear" size={18} />
+            </button>
+          </div>
+        </div>
       </aside>
       <main>
         {active
@@ -435,14 +634,12 @@ export default function Main({ session }) {
               key={active.id}
               chat={active}
               uid={uid}
-              friends={friends}
-              actions={actions}
               inCall={call === active.id}
               roomUsers={rooms[active.id]}
               onJoinCall={() => joinCall(active.id)}
               onOpenCall={() => setExpanded(true)}
               onBack={() => setActiveId(null)}
-              onProfile={setViewing}
+              onProfile={p => openProfile(p)}
               pinned={pinned.includes(active.id)}
               onTogglePin={() => togglePin(active.id)}
               onShowFavorites={() => showFavorites(active.id)}
@@ -451,6 +648,16 @@ export default function Main({ session }) {
             />
           : <div className="empty">No chat selected<span className="caret">_</span></div>}
       </main>
+      {activeServer && active && active.channel_type !== 'voice' && (
+        <MemberList
+          members={serverMembersForActive}
+          roles={serverRoles}
+          memberRoles={memberRoles.filter(mr => mr.server_id === activeServerId)}
+          onlineIds={onlineIds}
+          ownerId={activeServer.owner_id}
+          onProfile={(p, rolesForProfile) => openProfile(p, rolesForProfile)}
+        />
+      )}
       {favoriteChat && (
         <div className="favorite-conversation">
           <div className="gif-picker-head"><b>Favorite messages</b><button className="ghost" onClick={() => setFavoriteChat(null)}>Close</button></div>
@@ -461,8 +668,9 @@ export default function Main({ session }) {
         <ProfileCard
           profile={viewing.id === uid && me ? me : viewing}
           isMe={viewing.id === uid}
+          roles={viewingRoles}
           onEdit={() => setPanel('edit')}
-          onClose={() => setViewing(null)}
+          onClose={closeProfile}
         />
       )}
       {panel === 'edit' && me && (
@@ -470,23 +678,59 @@ export default function Main({ session }) {
       )}
       {panel === 'theme' && <ThemePicker onClose={() => setPanel(null)} />}
       {panel === 'alerts' && <AlertsPicker prefs={nprefs} onChange={setAlertPrefs} onClose={() => setPanel(null)} />}
-      {panel === 'group' && <NewGroup friends={friends} onCreate={actions.createGroup} onClose={() => setPanel(null)} />}
+      {panel === 'addServer' && <AddServerModal onCreate={actions.createServer} onJoin={actions.joinServer} onClose={() => setPanel(null)} />}
+      {panel === 'invite' && activeServer && (
+        <InviteModal server={activeServer} canManage={canManageServer} onRegenerate={actions.regenerateInvite} onClose={() => setPanel(null)} />
+      )}
+      {panel === 'channel' && activeServer && (
+        <ChannelModal
+          channel={panelData?.channel || null}
+          categories={serverCategories}
+          defaultCategoryId={panelData?.categoryId}
+          onCreate={(name, type, catId) => actions.createChannel(activeServer.id, name, type, catId)}
+          onRename={actions.renameChannel}
+          onMove={actions.setChannelCategory}
+          onClose={() => { setPanel(null); setPanelData(null) }}
+        />
+      )}
+      {panel === 'category' && activeServer && (
+        <CategoryModal
+          category={panelData?.category || null}
+          onCreate={name => actions.createCategory(activeServer.id, name)}
+          onRename={actions.renameCategory}
+          onClose={() => { setPanel(null); setPanelData(null) }}
+        />
+      )}
+      {panel === 'serverSettings' && activeServer && (
+        <ServerSettings
+          server={activeServer}
+          uid={uid}
+          isOwner={isOwner}
+          myPerms={myPerms}
+          roles={serverRoles}
+          members={serverMembersForActive}
+          memberRoles={memberRoles.filter(mr => mr.server_id === activeServerId)}
+          channels={serverChannels}
+          actions={actions}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {call && callChat && (
         <Call
           key={call}
           conversationId={call}
           uid={uid}
-          title={info(callChat, uid).name}
+          title={callTitle}
           people={Object.fromEntries(callChat.members.map(m => [m.profiles.id, m.profiles]))}
           minimized={!expanded}
-          compact={compact && wide}
+          compact={false}
           onMinimize={() => setExpanded(false)}
           onExpand={() => setExpanded(true)}
           onEnd={endCall}
         />
       )}
       {alertMsg && (
-        <button className="msg-toast" onClick={() => { setActiveId(alertMsg.cid); setTab('chats'); setAlertMsg(null) }}>
+        <button className="msg-toast" onClick={() => { const chat = chats.find(c => c.id === alertMsg.cid); if (chat) openChat(chat); setAlertMsg(null) }}>
           <b>{alertMsg.title}</b>
           <span>{alertMsg.body}</span>
         </button>

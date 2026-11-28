@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Modal from './Modal'
 import Avatar from './Avatar'
 
-export default function ProfileCard({ profile, isMe, onEdit, onClose }) {
+export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
   const [copied, setCopied] = useState(false)
   const since = profile.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'long', year: 'numeric' })
@@ -24,25 +24,35 @@ export default function ProfileCard({ profile, isMe, onEdit, onClose }) {
             <button className="x" onClick={close}>Close</button>
           </div>
           <div className="pavatar">
-            <Avatar url={profile.avatar_url} name={profile.display_name} size={94} />
+            <Avatar url={profile.avatar_url} name={profile.display_name} size={92} />
           </div>
           <div className="pbody">
-            <h2 className="rise" style={{ '--d': '.1s' }}>{profile.display_name}</h2>
-            <button className="idchip rise" style={{ '--d': '.15s' }} onClick={copy}>
+            <h2>{profile.display_name}</h2>
+            <button className="idchip" onClick={copy}>
               {copied ? 'Copied' : `# ${profile.public_id}`}
             </button>
-            <div className="section rise" style={{ '--d': '.2s' }}>
+            {roles && roles.length > 0 && (
+              <div className="section">
+                <h4>ROLES</h4>
+                <div className="role-badges">
+                  {roles.map(r => (
+                    <span key={r.id} className="role-badge" style={{ color: r.color }}><i style={{ background: r.color }} />{r.name}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="section">
               <h4>ABOUT ME</h4>
               <p>{profile.bio || 'No bio yet.'}</p>
             </div>
             {since && (
-              <div className="section rise" style={{ '--d': '.25s' }}>
+              <div className="section">
                 <h4>MEMBER SINCE</h4>
                 <p>{since}</p>
               </div>
             )}
             {isMe && (
-              <button className="rise" style={{ '--d': '.3s' }} onClick={() => { close(); setTimeout(onEdit, 190) }}>
+              <button onClick={() => { close(); setTimeout(onEdit, 190) }}>
                 Edit profile
               </button>
             )}

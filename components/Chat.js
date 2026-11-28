@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase'
 import { info } from '../lib/info'
 import Avatar from './Avatar'
 import { Icon } from '../lib/icons'
-import GroupInfo from './GroupInfo'
 import { Attachment, Once, Pic } from './Media'
 import { playTone } from '../lib/notify'
 import { shrinkPhoto } from '../lib/image'
@@ -110,8 +109,6 @@ function renderBody(body) {
 export default function Chat({
   chat,
   uid,
-  friends,
-  actions,
   inCall,
   roomUsers,
   onJoinCall,
@@ -127,7 +124,6 @@ export default function Chat({
   const [msgs, setMsgs] = useState([])
   const [text, setText] = useState('')
   const [tick, setTick] = useState(0)
-  const [showGroup, setShowGroup] = useState(false)
   const [att, setAtt] = useState(null)
   const [sending, setSending] = useState(false)
   const [err, setErr] = useState('')
@@ -617,12 +613,23 @@ export default function Chat({
     })
   }
 
+  const isChannel = !!chat.server_id
+
   return (
     <div className="chat">
       <div className="top">
         <button className="ghost back" onClick={onBack}>Back</button>
-        <Avatar url={i.avatar} name={i.name} onClick={other ? () => onProfile(other) : undefined} />
-        <b>{i.name}</b>
+        {isChannel ? (
+          <div className="topname">
+            <Icon n="hash" size={20} className="chicon" />
+            <b>{i.name}</b>
+          </div>
+        ) : (
+          <div className="topname">
+            <Avatar url={i.avatar} name={i.name} size={28} onClick={other ? () => onProfile(other) : undefined} />
+            <b>{i.name}</b>
+          </div>
+        )}
 
         <div className="top-gear">
           <button
@@ -638,12 +645,11 @@ export default function Chat({
             <>
               <div className="top-dismiss" onClick={() => setTopMenu(false)} />
               <div className="top-menu">
-                {chat.is_group && (
-                  <button onClick={() => { setTopMenu(false); setShowGroup(true) }}>Group settings</button>
+                {!isChannel && (
+                  <button onClick={() => { setTopMenu(false); onTogglePin?.() }}>
+                    {pinned ? 'Unpin conversation' : 'Pin conversation to top'}
+                  </button>
                 )}
-                <button onClick={() => { setTopMenu(false); onTogglePin?.() }}>
-                  {pinned ? 'Unpin conversation' : 'Pin conversation to top'}
-                </button>
                 <button onClick={() => { setTopMenu(false); onShowFavorites?.() }}>Favorite messages</button>
               </div>
             </>
@@ -696,8 +702,9 @@ export default function Chat({
             )
           }
 
-          const mine = m.sender_id === uid
-          const p = people[m.sender_id]
+          const mine = m.sender_id === uid && !m.webhook_id
+          const p = m.webhook_id ? { display_name: m.webhook_name, avatar_url: m.webhook_avatar_url } : people[m.sender_id]
+          const senderName = m.webhook_id ? m.webhook_name : names[m.sender_id]
           const t = new Date(m.created_at).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit'
@@ -735,21 +742,29 @@ export default function Chat({
                 }
               }}
             >
-              {chat.is_group && !mine && (
-                <Avatar
-                  url={p?.avatar_url}
-                  name={p?.display_name}
-                  size={28}
-                  onClick={() => p && onProfile(p)}
-                />
-              )}
+              <Avatar
+                url={p?.avatar_url}
+                name={p?.display_name}
+                size={38}
+                onClick={!m.webhook_id && p ? () => onProfile(p) : undefined}
+              />
 
               <div className={`msg ${bare ? 'bare' : ''}`} onContextMenu={e => onMessageContext(e, m)}>
-                {chat.is_group && !mine && (
-                  <small onClick={() => p && onProfile(p)}>
-                    {names[m.sender_id]}
+                <div className="msg-head">
+                  <small onClick={!m.webhook_id && p ? () => onProfile(p) : undefined}>
+                    {senderName}
                   </small>
-                )}
+                  {m.webhook_id && <i className="apptag" title="Sent by a webhook">APP</i>}
+                  <em className="time">{t}</em>
+                  <button
+                    className="message-more"
+                    aria-label="Message options"
+                    title="Message options"
+                    onClick={e => onMessageContext(e, m)}
+                  >
+                    ⋯
+                  </button>
+                </div>
 
                 {replyTarget && (
                   <div className="reply-preview">
@@ -823,23 +838,13 @@ export default function Chat({
                   </>
                 )}
 
-                <div className="message-meta">
-                  <em className="time">{t}</em>
-                  {mine && !m.deleted_at && (
+                {mine && !m.deleted_at && (
+                  <div className="message-meta">
                     <small className="receipt">
                       {read ? '✓✓ Seen' : delivered ? '✓✓ Delivered' : '✓ Sent'}
                     </small>
-                  )}
-                </div>
-
-                <button
-                  className="message-more ghost"
-                  aria-label="Message options"
-                  title="Message options"
-                  onClick={e => onMessageContext(e, m)}
-                >
-                  ⋯
-                </button>
+                  </div>
+                )}
 
                 {menu?.id === m.id && (
                   <div
@@ -970,17 +975,6 @@ export default function Chat({
       </form>
 
       {menu && <div className="menu-dismiss" onClick={() => setMenu(null)} />}
-
-      {showGroup && (
-        <GroupInfo
-          chat={chat}
-          uid={uid}
-          friends={friends}
-          actions={actions}
-          onProfile={onProfile}
-          onClose={() => setShowGroup(false)}
-        />
-      )}
     </div>
   )
 }

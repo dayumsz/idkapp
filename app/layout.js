@@ -2,11 +2,11 @@ import './globals.css'
 
 export const metadata = { title: 'Chat' }
 
-const boot = "try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'black'}catch(e){}"
+const boot = "try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){}"
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-theme="black" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: boot }} />
         {/* open the connections to the media hosts early so photos and GIFs start downloading sooner */}
