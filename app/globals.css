@@ -342,10 +342,30 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .banner-fallback{width:100%;height:100%;background-color:#5c5f66;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 14px,transparent 14px 28px);background-size:400px 400px;animation:banner-stripes 14s linear infinite}
 @keyframes banner-stripes{from{background-position:0 0}to{background-position:400px 0}}
 .banner .x{position:absolute;top:10px;right:10px;padding:4px 10px;font-size:11px;border-radius:999px}
-.accent-swatches{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
-.accent-swatches .swatch{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.accent-swatches{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.accent-swatches .swatch{width:24px;height:24px;padding:0;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .accent-swatches .swatch.on{border-color:var(--text)}
-.accent-swatches input[type=color]{width:26px;height:26px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
+.accent-swatches input[type=color]{width:24px;height:24px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
+.accent-swatches .reset{padding:0;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1}
+
+/* profile edit: color pickers live in a side panel, the colored preview card is separate (like Discord) */
+.card.profile-edit{width:min(760px,92vw);height:min(600px,88dvh);padding:0;gap:0;flex-direction:row;overflow:hidden}
+.pe-side{width:230px;flex:none;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:20px;border-right:1px solid var(--divider)}
+.pe-group h4{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+.pe-group>small{display:block;margin-bottom:8px;color:var(--muted);font-size:11px}
+.pe-stack{display:flex;flex-direction:column;gap:10px}
+.pe-row-pickers{display:flex;gap:10px}
+.pe-row-pickers>.accent-swatches{flex:1;min-width:0}
+.pe-side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+.pe-preview{flex:1;overflow-y:auto;display:flex;flex-direction:column;position:relative}
+/* the name/bio fields sit inside the colored preview card, so they stay almost invisible: just a faint outline */
+.pe-preview .field input,.pe-preview .field textarea{background:transparent;border:1px solid color-mix(in srgb,var(--text) 18%,transparent)}
+.pe-preview .field input:focus,.pe-preview .field textarea:focus{border-color:color-mix(in srgb,var(--text) 45%,transparent)}
+@media (max-width:640px){
+  .card.profile-edit{flex-direction:column;height:min(640px,90dvh)}
+  .pe-side{width:auto;border-right:0;border-bottom:1px solid var(--divider);flex-direction:row;flex-wrap:wrap}
+  .pe-side-foot{margin-top:0;width:100%}
+}
 .pavatar{display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;position:relative;width:92px;height:92px;margin:-46px 0 0 18px;border:6px solid var(--panel2);border-radius:50%;background:var(--panel2);animation:drop .3s both}
 .pavatar .av{border:0;width:100%!important;height:100%!important}
 .pavatar .overlay{border-radius:50%}

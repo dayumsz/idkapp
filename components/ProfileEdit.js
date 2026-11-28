@@ -10,14 +10,39 @@ import { upload, uploadAvatar } from '../lib/upload'
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/gif']
 const MAX_GIF = 5 * 1024 * 1024
 const BANNER_TYPES = ['image/png', 'image/jpeg', 'image/gif']
-// profile color swatches, shown behind the avatar whenever there is no banner image
-const ACCENT_COLORS = ['#5865f2', '#eb459e', '#ed4245', '#fee75c', '#57f287', '#1abc9c', '#3498db', '#9b59b6']
+// preset swatches for every color picker below
+const COLORS = ['#5865f2', '#eb459e', '#ed4245', '#fee75c', '#57f287', '#1abc9c', '#3498db', '#9b59b6']
+// a||b -> solid color, a&&b -> gradient along deg, neither -> '' (caller falls back to the default look)
+const twoStop = (a, b, deg) => (a && b ? `linear-gradient(${deg}deg,${a},${b})` : a || b || '')
+
+function ColorField({ value, onChange }) {
+  return (
+    <div className="accent-swatches">
+      {COLORS.map(c => (
+        <button
+          key={c}
+          type="button"
+          className={`swatch ${value === c ? 'on' : ''}`}
+          style={{ background: c }}
+          aria-label={c}
+          onClick={() => onChange(c)}
+        />
+      ))}
+      <input type="color" value={value || '#5865f2'} onChange={e => onChange(e.target.value)} title="Custom color" />
+      {value && <button type="button" className="ghost reset" onClick={() => onChange('')}>×</button>}
+    </div>
+  )
+}
 
 export default function ProfileEdit({ me, onClose }) {
   const [name, setName] = useState(me.display_name)
   const [bio, setBio] = useState(me.bio || '')
-  const [accent, setAccent] = useState(me.accent_color || '')
-  const [cardColor, setCardColor] = useState(me.card_color || '')
+  // profile color (banner fallback): left -> right gradient
+  const [accentA, setAccentA] = useState(me.accent_color || '')
+  const [accentB, setAccentB] = useState(me.accent_color2 || '')
+  // card color: top -> bottom gradient
+  const [cardTop, setCardTop] = useState(me.card_color || '')
+  const [cardBottom, setCardBottom] = useState(me.card_color2 || '')
   const [avatar, setAvatar] = useState(null)
   const [banner, setBanner] = useState(null)
   const [crop, setCrop] = useState(null)
@@ -25,6 +50,8 @@ export default function ProfileEdit({ me, onClose }) {
   const [err, setErr] = useState('')
   const avatarSrc = useMemo(() => (avatar ? URL.createObjectURL(avatar.gif || avatar.m) : me.avatar_url), [avatar, me.avatar_url])
   const bannerSrc = useMemo(() => (banner ? URL.createObjectURL(banner) : me.banner_url), [banner, me.banner_url])
+  const accentBg = twoStop(accentA, accentB, 90)
+  const cardBg = twoStop(cardTop, cardBottom, 180)
 
   const pick = (types, set) => e => {
     const f = e.target.files[0]
@@ -56,7 +83,14 @@ export default function ProfileEdit({ me, onClose }) {
       setBusy(false)
       return setErr('Image upload failed')
     }
-    const patch = { display_name: name.trim() || me.display_name, bio: bio.trim() || null, accent_color: accent || null, card_color: cardColor || null }
+    const patch = {
+      display_name: name.trim() || me.display_name,
+      bio: bio.trim() || null,
+      accent_color: accentA || null,
+      accent_color2: accentB || null,
+      card_color: cardTop || null,
+      card_color2: cardBottom || null
+    }
     if (a) patch.avatar_url = a
     if (b) patch.banner_url = b
     const { error } = await supabase.from('profiles').update(patch).eq('id', me.id)
@@ -67,72 +101,58 @@ export default function ProfileEdit({ me, onClose }) {
 
   return (
     <>
-    <Modal onClose={onClose} className="pcard" style={cardColor ? { background: cardColor } : undefined}>
+    <Modal onClose={onClose} className="profile-edit">
       {close => (
         <>
-          <label className="banner editable">
-            {bannerSrc ? <img src={bannerSrc} alt="" /> : <div className="banner-fallback" style={accent ? { background: accent } : undefined} />}
-            <span className="overlay">Change banner (PNG, JPEG or GIF)</span>
-            <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pick(BANNER_TYPES, setBanner)} />
-          </label>
-          <label className="pavatar editable">
-            <Avatar url={avatarSrc} name={name} size={94} />
-            <span className="overlay">Edit</span>
-            <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pickAvatar} />
-          </label>
-          <div className="pbody">
-            <label className="field">
-              Display name
-              <input value={name} maxLength={40} onChange={e => setName(e.target.value)} />
-            </label>
-            <label className="field">
-              Bio
-              <textarea rows={3} maxLength={190} value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell something about yourself" />
-              <small>{bio.length}/190</small>
-            </label>
-            <label className="field">
-              Profile color
-              <small>Shown behind your avatar when you have no banner image.</small>
-              <div className="accent-swatches">
-                {ACCENT_COLORS.map(c => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`swatch ${accent === c ? 'on' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => setAccent(c)}
-                  />
-                ))}
-                <input type="color" value={accent || '#5865f2'} onChange={e => setAccent(e.target.value)} title="Custom color" />
-                {accent && <button type="button" className="ghost" onClick={() => setAccent('')}>Reset</button>}
+          <aside className="pe-side">
+            <div className="pe-group">
+              <h4>Card color</h4>
+              <small>Background of the card itself, top → bottom.</small>
+              <div className="pe-stack">
+                <ColorField value={cardTop} onChange={setCardTop} />
+                <ColorField value={cardBottom} onChange={setCardBottom} />
               </div>
-            </label>
-            <label className="field">
-              Card color
-              <small>Background of this whole profile card.</small>
-              <div className="accent-swatches">
-                {ACCENT_COLORS.map(c => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={`swatch ${cardColor === c ? 'on' : ''}`}
-                    style={{ background: c }}
-                    aria-label={c}
-                    onClick={() => setCardColor(c)}
-                  />
-                ))}
-                <input type="color" value={cardColor || '#313338'} onChange={e => setCardColor(e.target.value)} title="Custom color" />
-                {cardColor && <button type="button" className="ghost" onClick={() => setCardColor('')}>Reset</button>}
-              </div>
-            </label>
-            <div className="idchip static"># {me.public_id}</div>
-            {err && <small className="err">{err}</small>}
-            <div className="row-btns">
-              <button disabled={busy} onClick={() => save(close)}>{busy ? 'Saving...' : 'Save'}</button>
-              <button className="ghost" onClick={close}>Cancel</button>
             </div>
-            <button className="ghost danger" onClick={() => supabase.auth.signOut()}>Sign out</button>
+            <div className="pe-group">
+              <h4>Profile color</h4>
+              <small>Shown behind your avatar when you have no banner image, left → right.</small>
+              <div className="pe-row-pickers">
+                <ColorField value={accentA} onChange={setAccentA} />
+                <ColorField value={accentB} onChange={setAccentB} />
+              </div>
+            </div>
+            <div className="pe-side-foot">
+              {err && <small className="err">{err}</small>}
+              <div className="row-btns">
+                <button disabled={busy} onClick={() => save(close)}>{busy ? 'Saving...' : 'Save'}</button>
+                <button className="ghost" onClick={close}>Cancel</button>
+              </div>
+              <button className="ghost danger" onClick={() => supabase.auth.signOut()}>Sign out</button>
+            </div>
+          </aside>
+          <div className="pe-preview" style={cardBg ? { background: cardBg } : undefined}>
+            <label className="banner editable">
+              {bannerSrc ? <img src={bannerSrc} alt="" /> : <div className="banner-fallback" style={accentBg ? { background: accentBg } : undefined} />}
+              <span className="overlay">Change banner (PNG, JPEG or GIF)</span>
+              <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pick(BANNER_TYPES, setBanner)} />
+            </label>
+            <label className="pavatar editable">
+              <Avatar url={avatarSrc} name={name} size={92} />
+              <span className="overlay">Edit</span>
+              <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pickAvatar} />
+            </label>
+            <div className="pbody">
+              <label className="field">
+                Display name
+                <input value={name} maxLength={40} onChange={e => setName(e.target.value)} />
+              </label>
+              <label className="field">
+                Bio
+                <textarea rows={3} maxLength={190} value={bio} onChange={e => setBio(e.target.value)} placeholder="Tell something about yourself" />
+                <small>{bio.length}/190</small>
+              </label>
+              <div className="idchip static"># {me.public_id}</div>
+            </div>
           </div>
         </>
       )}

@@ -28,3 +28,9 @@ alter table profiles add column if not exists accent_color text;
 -- 4) Card color: the color of the profile card itself (not just the banner
 --    strip), also editable from "Edit profile".
 alter table profiles add column if not exists card_color text;
+
+-- 5) Both "profile color" (banner) and "card color" are now two-stop
+--    gradients (pick a 2nd color and the two blend together): banner blends
+--    left -> right, card blends top -> bottom.
+alter table profiles add column if not exists accent_color2 text;
+alter table profiles add column if not exists card_color2 text;
