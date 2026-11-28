@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import Modal from './Modal'
 import Avatar from './Avatar'
+import { cardTextVars } from '../lib/color'
 
 const twoStop = (a, b, deg) => (a && b ? `linear-gradient(${deg}deg,${a},${b})` : a || b || '')
 
@@ -9,6 +10,7 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
   const [copied, setCopied] = useState(false)
   const cardBg = twoStop(profile.card_color, profile.card_color2, 180)
   const accentBg = twoStop(profile.accent_color, profile.accent_color2, 90)
+  const textVars = cardTextVars(profile.card_color, profile.card_color2)
   const since = profile.created_at
     ? new Date(profile.created_at).toLocaleDateString('en-US', { day: '2-digit', month: 'long', year: 'numeric' })
     : null
@@ -20,7 +22,7 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} className="pcard" style={cardBg ? { background: cardBg } : undefined}>
+    <Modal onClose={onClose} className="pcard" style={{ ...(cardBg ? { background: cardBg } : {}), ...(textVars || {}) }}>
       {close => (
         <>
           <div className="banner">

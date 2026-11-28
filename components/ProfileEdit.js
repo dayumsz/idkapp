@@ -6,30 +6,30 @@ import Avatar from './Avatar'
 import Cropper from './Cropper'
 import { shrinkBanner } from '../lib/image'
 import { upload, uploadAvatar } from '../lib/upload'
+import { cardTextVars } from '../lib/color'
 
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/gif']
 const MAX_GIF = 5 * 1024 * 1024
 const BANNER_TYPES = ['image/png', 'image/jpeg', 'image/gif']
-// preset swatches for every color picker below
-const COLORS = ['#5865f2', '#eb459e', '#ed4245', '#fee75c', '#57f287', '#1abc9c', '#3498db', '#9b59b6']
 // a||b -> solid color, a&&b -> gradient along deg, neither -> '' (caller falls back to the default look)
 const twoStop = (a, b, deg) => (a && b ? `linear-gradient(${deg}deg,${a},${b})` : a || b || '')
 
-function ColorField({ value, onChange }) {
+// Discord-style picker: a box previewing the gradient, plus two small swatch buttons that
+// each open the native color picker and take on whatever color gets chosen there.
+function GradientPicker({ a, b, onA, onB, deg, shape }) {
+  const bg = twoStop(a, b, deg)
   return (
-    <div className="accent-swatches">
-      {COLORS.map(c => (
-        <button
-          key={c}
-          type="button"
-          className={`swatch ${value === c ? 'on' : ''}`}
-          style={{ background: c }}
-          aria-label={c}
-          onClick={() => onChange(c)}
-        />
-      ))}
-      <input type="color" value={value || '#5865f2'} onChange={e => onChange(e.target.value)} title="Custom color" />
-      {value && <button type="button" className="ghost reset" onClick={() => onChange('')}>×</button>}
+    <div className="grad-picker">
+      <div className={`grad-preview ${shape}`} style={bg ? { background: bg } : undefined} />
+      <div className="grad-dots">
+        <label className="grad-dot" style={{ background: a || 'var(--panel)' }}>
+          <input type="color" value={a || '#5865f2'} onChange={e => onA(e.target.value)} />
+        </label>
+        <label className="grad-dot" style={{ background: b || 'var(--panel)' }}>
+          <input type="color" value={b || '#5865f2'} onChange={e => onB(e.target.value)} />
+        </label>
+        {(a || b) && <button type="button" className="ghost grad-reset" onClick={() => { onA(''); onB('') }}>Reset</button>}
+      </div>
     </div>
   )
 }
@@ -52,6 +52,7 @@ export default function ProfileEdit({ me, onClose }) {
   const bannerSrc = useMemo(() => (banner ? URL.createObjectURL(banner) : me.banner_url), [banner, me.banner_url])
   const accentBg = twoStop(accentA, accentB, 90)
   const cardBg = twoStop(cardTop, cardBottom, 180)
+  const textVars = cardTextVars(cardTop, cardBottom) // keeps the name/bio readable on a light or dark custom card color
 
   const pick = (types, set) => e => {
     const f = e.target.files[0]
@@ -108,18 +109,12 @@ export default function ProfileEdit({ me, onClose }) {
             <div className="pe-group">
               <h4>Card color</h4>
               <small>Background of the card itself, top → bottom.</small>
-              <div className="pe-stack">
-                <ColorField value={cardTop} onChange={setCardTop} />
-                <ColorField value={cardBottom} onChange={setCardBottom} />
-              </div>
+              <GradientPicker a={cardTop} b={cardBottom} onA={setCardTop} onB={setCardBottom} deg={180} shape="tall" />
             </div>
             <div className="pe-group">
               <h4>Profile color</h4>
               <small>Shown behind your avatar when you have no banner image, left → right.</small>
-              <div className="pe-row-pickers">
-                <ColorField value={accentA} onChange={setAccentA} />
-                <ColorField value={accentB} onChange={setAccentB} />
-              </div>
+              <GradientPicker a={accentA} b={accentB} onA={setAccentA} onB={setAccentB} deg={90} shape="wide" />
             </div>
             <div className="pe-side-foot">
               {err && <small className="err">{err}</small>}
@@ -130,7 +125,7 @@ export default function ProfileEdit({ me, onClose }) {
               <button className="ghost danger" onClick={() => supabase.auth.signOut()}>Sign out</button>
             </div>
           </aside>
-          <div className="pe-preview" style={cardBg ? { background: cardBg } : undefined}>
+          <div className="pe-preview" style={{ ...(cardBg ? { background: cardBg } : {}), ...(textVars || {}) }}>
             <label className="banner editable">
               {bannerSrc ? <img src={bannerSrc} alt="" /> : <div className="banner-fallback" style={accentBg ? { background: accentBg } : undefined} />}
               <span className="overlay">Change banner (PNG, JPEG or GIF)</span>
