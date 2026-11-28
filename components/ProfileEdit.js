@@ -17,6 +17,7 @@ export default function ProfileEdit({ me, onClose }) {
   const [name, setName] = useState(me.display_name)
   const [bio, setBio] = useState(me.bio || '')
   const [accent, setAccent] = useState(me.accent_color || '')
+  const [cardColor, setCardColor] = useState(me.card_color || '')
   const [avatar, setAvatar] = useState(null)
   const [banner, setBanner] = useState(null)
   const [crop, setCrop] = useState(null)
@@ -55,7 +56,7 @@ export default function ProfileEdit({ me, onClose }) {
       setBusy(false)
       return setErr('Image upload failed')
     }
-    const patch = { display_name: name.trim() || me.display_name, bio: bio.trim() || null, accent_color: accent || null }
+    const patch = { display_name: name.trim() || me.display_name, bio: bio.trim() || null, accent_color: accent || null, card_color: cardColor || null }
     if (a) patch.avatar_url = a
     if (b) patch.banner_url = b
     const { error } = await supabase.from('profiles').update(patch).eq('id', me.id)
@@ -66,7 +67,7 @@ export default function ProfileEdit({ me, onClose }) {
 
   return (
     <>
-    <Modal onClose={onClose} className="pcard">
+    <Modal onClose={onClose} className="pcard" style={cardColor ? { background: cardColor } : undefined}>
       {close => (
         <>
           <label className="banner editable">
@@ -105,6 +106,24 @@ export default function ProfileEdit({ me, onClose }) {
                 ))}
                 <input type="color" value={accent || '#5865f2'} onChange={e => setAccent(e.target.value)} title="Custom color" />
                 {accent && <button type="button" className="ghost" onClick={() => setAccent('')}>Reset</button>}
+              </div>
+            </label>
+            <label className="field">
+              Card color
+              <small>Background of this whole profile card.</small>
+              <div className="accent-swatches">
+                {ACCENT_COLORS.map(c => (
+                  <button
+                    key={c}
+                    type="button"
+                    className={`swatch ${cardColor === c ? 'on' : ''}`}
+                    style={{ background: c }}
+                    aria-label={c}
+                    onClick={() => setCardColor(c)}
+                  />
+                ))}
+                <input type="color" value={cardColor || '#313338'} onChange={e => setCardColor(e.target.value)} title="Custom color" />
+                {cardColor && <button type="button" className="ghost" onClick={() => setCardColor('')}>Reset</button>}
               </div>
             </label>
             <div className="idchip static"># {me.public_id}</div>

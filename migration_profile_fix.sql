@@ -24,3 +24,7 @@ create policy "profiles insert own" on profiles
 --    shown behind the avatar when there is no banner image, and editable
 --    from the "Edit profile" modal.
 alter table profiles add column if not exists accent_color text;
+
+-- 4) Card color: the color of the profile card itself (not just the banner
+--    strip), also editable from "Edit profile".
+alter table profiles add column if not exists card_color text;

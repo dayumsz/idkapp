@@ -339,14 +339,15 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .card.pcard{padding:0;gap:0}
 .banner{position:relative;display:block;flex:none;height:120px;overflow:hidden;background:var(--panel2);border-radius:12px 12px 0 0}
 .banner img{width:100%;height:100%;object-fit:cover;animation:zoom .6s}
-.banner-fallback{width:100%;height:100%;background:linear-gradient(135deg,var(--accent) 0%,#eb459e 100%)}
+.banner-fallback{width:100%;height:100%;background-color:#5c5f66;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 14px,transparent 14px 28px);background-size:400px 400px;animation:banner-stripes 14s linear infinite}
+@keyframes banner-stripes{from{background-position:0 0}to{background-position:400px 0}}
 .banner .x{position:absolute;top:10px;right:10px;padding:4px 10px;font-size:11px;border-radius:999px}
 .accent-swatches{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .accent-swatches .swatch{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .accent-swatches .swatch.on{border-color:var(--text)}
 .accent-swatches input[type=color]{width:26px;height:26px;padding:0;border:none;border-radius:50%;background:none;cursor:pointer}
-.pavatar{display:block;flex:none;position:relative;width:92px;height:92px;margin:-46px 0 0 18px;border:6px solid var(--panel2);border-radius:50%;background:var(--panel2);animation:drop .3s both}
-.pavatar .av{border:0}
+.pavatar{display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;position:relative;width:92px;height:92px;margin:-46px 0 0 18px;border:6px solid var(--panel2);border-radius:50%;background:var(--panel2);animation:drop .3s both}
+.pavatar .av{border:0;width:100%!important;height:100%!important}
 .pavatar .overlay{border-radius:50%}
 .pbody{padding:12px 18px 18px;display:flex;flex-direction:column;gap:12px}
 .pbody h2{margin:0;font-size:20px;word-break:break-word}

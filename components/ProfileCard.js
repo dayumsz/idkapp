@@ -16,7 +16,7 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} className="pcard">
+    <Modal onClose={onClose} className="pcard" style={profile.card_color ? { background: profile.card_color } : undefined}>
       {close => (
         <>
           <div className="banner">

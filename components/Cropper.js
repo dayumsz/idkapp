@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
-import { avatarVariants } from '../lib/image'
+import { avatarVariants, rotateQuarter } from '../lib/image'
 
 const BOX = 300 // viewport (css px)
 const D = 260 // circle diameter (css px)
@@ -14,6 +14,7 @@ export default function Cropper({ file, onCancel, onConfirm }) {
   const [img, setImg] = useState(null)
   const [zoom, setZoom] = useState(1)
   const [pos, setPos] = useState({ x: 0, y: 0 })
+  const [quarter, setQuarter] = useState(0) // 0-3 quarter-turns, fixes sideways/crooked photos
   const [busy, setBusy] = useState(false)
   const [drag, setDrag] = useState(false)
   const pointers = useRef(new Map())
@@ -28,14 +29,23 @@ export default function Cropper({ file, onCancel, onConfirm }) {
     return () => URL.revokeObjectURL(u)
   }, [file])
 
-  const kmin = img ? D / Math.min(img.naturalWidth, img.naturalHeight) : 1
+  // effective on-screen size: width/height swap on a 90/270 turn
+  const rw = img ? (quarter % 2 ? img.naturalHeight : img.naturalWidth) : 0
+  const rh = img ? (quarter % 2 ? img.naturalWidth : img.naturalHeight) : 0
+  const kmin = img ? D / Math.min(rw, rh) : 1
   const k = kmin * zoom
 
   const limit = (p, kk = k) => {
     if (!img) return p
-    const mx = Math.max(0, (img.naturalWidth * kk - D) / 2)
-    const my = Math.max(0, (img.naturalHeight * kk - D) / 2)
+    const mx = Math.max(0, (rw * kk - D) / 2)
+    const my = Math.max(0, (rh * kk - D) / 2)
     return { x: clamp(p.x, -mx, mx), y: clamp(p.y, -my, my) }
+  }
+
+  function rotate(dir) {
+    // keep the same on-screen zoom level after a 90° turn, since rw/rh just swapped
+    setQuarter(q => (q + dir + 4) % 4)
+    setPos({ x: 0, y: 0 })
   }
 
   const setZ = (z, p = pos) => {
@@ -97,10 +107,11 @@ export default function Cropper({ file, onCancel, onConfirm }) {
     if (!img) return
     setBusy(true)
     const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+    const src = rotateQuarter(img, quarter) // upright pixels before cropping
     const side = D / k // crop side in source pixels
-    const sx = img.naturalWidth / 2 - (D / 2 + pos.x) / k
-    const sy = img.naturalHeight / 2 - (D / 2 + pos.y) / k
-    const v = await avatarVariants(img, sx, sy, side, type)
+    const sx = rw / 2 - (D / 2 + pos.x) / k
+    const sy = rh / 2 - (D / 2 + pos.y) / k
+    const v = await avatarVariants(src, sx, sy, side, type)
     setBusy(false)
     if (!v.l || !v.m || !v.s) return
     const ext = type === 'image/png' ? 'png' : 'jpg'
@@ -133,11 +144,15 @@ export default function Cropper({ file, onCancel, onConfirm }) {
                 style={{
                   width: img.naturalWidth * k,
                   height: img.naturalHeight * k,
-                  transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))`
+                  transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px)) rotate(${quarter * 90}deg)`
                 }}
               />
             )}
             <div className="cropmask" />
+          </div>
+          <div className="row-btns">
+            <button type="button" className="ghost" disabled={!img} onClick={() => rotate(-1)}>↺ Rotate left</button>
+            <button type="button" className="ghost" disabled={!img} onClick={() => rotate(1)}>↻ Rotate right</button>
           </div>
           <label className="zoom">
             <span>Zoom</span>
