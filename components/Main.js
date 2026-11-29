@@ -211,8 +211,9 @@ export default function Main({ session }) {
       busy = true
       try {
         if (!cursor) {
-          const { data } = await supabase.from('messages').select('created_at').order('created_at', { ascending: false }).limit(1)
-          if (data?.[0]) note(data[0])
+          const { data } = await supabase.from('messages').select('id,created_at').order('created_at', { ascending: false }).limit(1)
+          // mark it seen too, or the very next catchUp refetches this same (already read) message and treats it as brand new
+          if (data?.[0]) { seen.add(data[0].id); note(data[0]) }
           else cursor = 1
           return
         }
