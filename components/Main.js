@@ -22,7 +22,7 @@ import ConfirmModal from './ConfirmModal'
 import ThemePicker from './ThemePicker'
 import AlertsPicker from './AlertsPicker'
 import { uploadAvatar } from '../lib/upload'
-import { playTone, previewOf, readNotifyPrefs, writeNotifyPrefs, showDesktop } from '../lib/notify'
+import { playTone, previewOf, readNotifyPrefs, writeNotifyPrefs } from '../lib/notify'
 
 const rid = () => Math.random().toString(36).slice(2, 10)
 // the open chat and the call survive a page reload (sessionStorage is per tab and kept on reload)
@@ -37,6 +37,12 @@ const POLL_MS = 10000 // safety net: asks for missed messages even if the realti
 const rpc = async (fn, args) => {
   const { data, error } = await supabase.rpc(fn, args)
   return { data, error: error ? error.message : null }
+}
+// accepts either a bare code or a pasted "https://.../invite/<code>" link
+const extractInviteCode = raw => {
+  const v = (raw || '').trim()
+  const m = v.match(/\/invite\/([^/?#\s]+)/i)
+  return (m ? m[1] : v).trim()
 }
 
 export default function Main({ session }) {
@@ -115,7 +121,7 @@ export default function Main({ session }) {
   }, [])
 
   const loadServers = useCallback(async () => {
-    const { data } = await supabase.from('server_members').select('joined_at,servers(id,name,icon_url,owner_id,invite_code,created_at)').eq('user_id', uid).order('joined_at')
+    const { data } = await supabase.from('server_members').select('joined_at,servers(id,name,icon_url,owner_id,invite_code,invite_expires_at,created_at)').eq('user_id', uid).order('joined_at')
     setServers((data || []).map(r => r.servers).filter(Boolean))
   }, [uid])
 
@@ -161,6 +167,21 @@ export default function Main({ session }) {
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [uid, loadMe, loadChats, loadRels, loadServers, loadCategories, loadRoles, loadMemberRoles, loadServerMembers])
+
+  // an /invite/<code> link stashes its code here before redirecting here, logged in or not
+  useEffect(() => {
+    let code = null
+    try { code = localStorage.getItem('pending_invite') } catch {}
+    if (!code) return
+    try { localStorage.removeItem('pending_invite') } catch {}
+    ;(async () => {
+      const r = await rpc('join_server', { invite: code })
+      if (r.error) { setNotice(r.error); return }
+      await Promise.all([loadServers(), loadChats(), loadCategories(), loadRoles(), loadMemberRoles(), loadServerMembers()])
+      selectServer(r.data)
+      setNotice('Joined the server')
+    })()
+  }, [uid, loadServers, loadChats, loadCategories, loadRoles, loadMemberRoles, loadServerMembers])
 
   // ---- messages: ONE realtime connection for the whole app ----
   // It feeds the open chat (through the bus), the unread badges and the notifications of every chat.
@@ -246,7 +267,7 @@ export default function Main({ session }) {
     }
   }, [uid])
 
-  // new message from someone else: unread badge, toast, sound and desktop notification (all rate limited)
+  // new message from someone else: unread badge, in-app toast and sound (all rate limited)
   notifyRef.current = async row => {
     let chat = chatsRef.current.find(c => c.id === row.conversation_id)
     if (!chat) chat = (await loadChats()).find(c => c.id === row.conversation_id) // a brand new chat
@@ -276,10 +297,6 @@ export default function Main({ session }) {
     const preview = isCall ? 'Started a call' : previewOf(row)
     const body = chat.is_group && !isCall ? `${who}: ${preview}` : chat.is_group ? `${who} started a call` : preview
     setAlertMsg({ id: now, cid: chat.id, title, body })
-    if (prefs.desktop && !tabOn && now - (g.per[chat.id] || 0) > 3000) {
-      g.per[chat.id] = now
-      showDesktop({ title, body, tag: `chat:${chat.id}`, icon: i.avatar, onClick: () => { openChat(chat) } })
-    }
   }
 
   useEffect(() => {
@@ -476,7 +493,7 @@ export default function Main({ session }) {
       return null
     },
     async joinServer(code) {
-      const r = await rpc('join_server', { invite: code })
+      const r = await rpc('join_server', { invite: extractInviteCode(code) })
       if (r.error) return r.error
       await Promise.all([loadServers(), loadChats(), loadCategories(), loadRoles(), loadMemberRoles(), loadServerMembers()])
       selectServer(r.data)
@@ -503,7 +520,7 @@ export default function Main({ session }) {
       if (!r.error) await loadServers()
       return r.error
     },
-    async regenerateInvite(sid) { const r = await rpc('regenerate_invite', { sid }); if (!r.error) await loadServers(); return r.error },
+    async regenerateInvite(sid, duration = 'permanent') { const r = await rpc('regenerate_invite', { sid, duration }); if (!r.error) await loadServers(); return r.error },
     // ---- channels / categories ----
     async createChannel(sid, name, ctype, categoryId) {
       const r = await rpc('create_channel', { sid, channel_name: name, ctype, cat_id: categoryId })

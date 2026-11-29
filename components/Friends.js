@@ -5,7 +5,7 @@ import Avatar from './Avatar'
 function Person({ p, i, onProfile, children }) {
   return (
     <div className="row" style={{ '--i': i }}>
-      <Avatar url={p.avatar_url} name={p.display_name} onClick={() => onProfile(p)} />
+      <Avatar url={p.avatar_url} name={p.display_name} size={32} onClick={() => onProfile(p)} />
       <div className="who">
         <span>{p.display_name}</span>
         <small># {p.public_id}</small>
@@ -33,7 +33,7 @@ export default function Friends({ friends, incoming, outgoing, actions, onProfil
   }
 
   return (
-    <div className="list pane">
+    <div className="list pane friends">
       <form className="addbox" onSubmit={add}>
         <input value={id} onChange={e => setId(e.target.value)} placeholder="Friend ID" />
         <button disabled={busy}>Add</button>

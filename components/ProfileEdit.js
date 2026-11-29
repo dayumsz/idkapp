@@ -131,7 +131,7 @@ export default function ProfileEdit({ me, onClose }) {
               <span className="overlay">Change banner (PNG, JPEG or GIF)</span>
               <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pick(BANNER_TYPES, setBanner)} />
             </label>
-            <label className="pavatar editable">
+            <label className="pavatar editable" style={{ borderColor: cardTop || cardBottom || undefined }}>
               <Avatar url={avatarSrc} name={name} size={92} />
               <span className="overlay">Edit</span>
               <input type="file" hidden accept="image/png,image/jpeg,image/gif" onChange={pickAvatar} />

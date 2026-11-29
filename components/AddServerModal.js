@@ -66,7 +66,7 @@ export default function AddServerModal({ onCreate, onJoin, onClose }) {
                 <input value={name} maxLength={60} onChange={e => setName(e.target.value)} placeholder="Server name" />
               </>
             ) : (
-              <input value={code} maxLength={8} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Invite code" />
+              <input value={code} maxLength={200} onChange={e => setCode(e.target.value)} placeholder="Invite link or code" />
             )}
             {err && <small className="err">{err}</small>}
             <button disabled={busy || (mode === 'create' ? !name.trim() : !code.trim())} onClick={submit}>

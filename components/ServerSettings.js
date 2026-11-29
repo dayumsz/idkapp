@@ -6,10 +6,30 @@ import Avatar from './Avatar'
 import Cropper from './Cropper'
 import { Icon } from '../lib/icons'
 
+const INVITE_DURATIONS = [
+  { v: '1h', label: '1 hour' },
+  { v: '1d', label: '1 day' },
+  { v: '1w', label: '1 week' },
+  { v: 'permanent', label: 'Never (permanent)' }
+]
+const inviteLink = code => (typeof window !== 'undefined' ? `${window.location.origin}/invite/${code}` : `/invite/${code}`)
+function inviteExpiryText(expiresAt) {
+  if (!expiresAt) return 'This link never expires.'
+  const ms = new Date(expiresAt).getTime() - Date.now()
+  if (ms <= 0) return 'This link has expired.'
+  const mins = Math.round(ms / 60000)
+  if (mins < 60) return `Expires in ${mins} minute${mins === 1 ? '' : 's'}.`
+  const hours = Math.round(mins / 60)
+  if (hours < 24) return `Expires in ${hours} hour${hours === 1 ? '' : 's'}.`
+  const days = Math.round(hours / 24)
+  return `Expires in ${days} day${days === 1 ? '' : 's'}.`
+}
+
 function OverviewTab({ server, canManageServer, isOwner, actions, setErr }) {
   const [name, setName] = useState(server.name)
   const [crop, setCrop] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [duration, setDuration] = useState('permanent')
 
   const pickIcon = e => {
     const f = e.target.files[0]
@@ -35,7 +55,7 @@ function OverviewTab({ server, canManageServer, isOwner, actions, setErr }) {
 
   async function regen() {
     setBusy(true)
-    const e = await actions.regenerateInvite(server.id)
+    const e = await actions.regenerateInvite(server.id, duration)
     setBusy(false)
     if (e) setErr(e)
   }
@@ -68,13 +88,24 @@ function OverviewTab({ server, canManageServer, isOwner, actions, setErr }) {
         <input value={name} maxLength={60} disabled={!canManageServer} onChange={e => setName(e.target.value)} onBlur={saveName} />
       </label>
       <label className="field">
-        Invite code
+        Invite link
         <div className="invite-box">
-          <code>{server.invite_code}</code>
-          <button className="ghost" onClick={() => navigator.clipboard?.writeText(server.invite_code)}>Copy</button>
-          {canManageServer && <button className="ghost" disabled={busy} onClick={regen}>New code</button>}
+          <code>{inviteLink(server.invite_code)}</code>
+          <button className="ghost" onClick={() => navigator.clipboard?.writeText(inviteLink(server.invite_code))}>Copy</button>
         </div>
+        <small className="note">{inviteExpiryText(server.invite_expires_at)}</small>
       </label>
+      {canManageServer && (
+        <div className="invite-expiry">
+          <label className="field">
+            New link expires
+            <select value={duration} onChange={e => setDuration(e.target.value)}>
+              {INVITE_DURATIONS.map(d => <option key={d.v} value={d.v}>{d.label}</option>)}
+            </select>
+          </label>
+          <button className="ghost" disabled={busy} onClick={regen}>{busy ? 'Please wait...' : 'Generate new link'}</button>
+        </div>
+      )}
       {isOwner && (
         <>
           <h5 className="flat">Danger zone</h5>

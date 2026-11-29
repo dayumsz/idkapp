@@ -31,7 +31,7 @@ export default function ProfileCard({ profile, isMe, roles, onEdit, onClose }) {
               : <div className="banner-fallback" style={accentBg ? { background: accentBg } : undefined} />}
             <button className="x" onClick={close}>Close</button>
           </div>
-          <div className="pavatar">
+          <div className="pavatar" style={{ borderColor: profile.card_color || profile.card_color2 || undefined }}>
             <Avatar url={profile.avatar_url} name={profile.display_name} size={92} />
           </div>
           <div className="pbody">

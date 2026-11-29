@@ -120,6 +120,13 @@ aside{width:248px;flex:none;background:var(--panel);display:flex;flex-direction:
 .acts{display:flex;gap:6px}
 .acts button{padding:5px 10px;font-size:12px;border-radius:6px}
 .addbox{display:flex;gap:6px;padding:10px}
+.friends .row{padding:6px 8px}
+.friends .who span{font-size:13px}
+.friends .who small{font-size:11px}
+.friends .acts{gap:4px}
+.friends .acts button{padding:4px 8px;font-size:11px;border-radius:6px}
+.friends .addbox input{padding:7px 10px;font-size:13px}
+.friends .addbox button{padding:7px 12px;font-size:13px}
 .wide{width:calc(100% - 16px);margin:8px}
 .list{flex:1;overflow:auto;padding-bottom:8px}
 .pane{animation:up .2s}
@@ -332,7 +339,9 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
 .webhook-url code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--panel2);padding:7px 10px;border-radius:6px;font-size:12px}
 
 .invite-box{display:flex;gap:8px;align-items:center;background:var(--panel2);padding:10px 12px;border-radius:8px}
-.invite-box code{flex:1;font-size:16px;letter-spacing:.06em;font-weight:700}
+.invite-box code{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invite-expiry{display:flex;flex-direction:column;gap:6px}
+.invite-expiry small{color:var(--muted)}
 
 .type-choice{display:flex;gap:10px}
 .type-opt{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--divider);border-radius:10px;cursor:pointer;color:var(--muted);background:transparent}
